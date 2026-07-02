@@ -2,6 +2,7 @@ package listproblems
 
 import (
 	"fmt"
+	"sort"
 	"spacedrep/internal/storage"
 	"spacedrep/models"
 	"spacedrep/styles"
@@ -37,10 +38,18 @@ func InitialModel(problems []*models.Problem) model {
 }
 
 func (m model) visibleProblems() []*models.Problem {
+	var visible []*models.Problem
 	if m.showAll {
-		return m.problems
+		visible = m.problems
+	} else {
+		visible = models.GetDueProblems(m.problems)
 	}
-	return models.GetDueProblems(m.problems)
+
+	sort.Slice(visible, func(i, j int) bool {
+		return visible[i].Tag < visible[j].Tag
+	})
+
+	return visible
 }
 
 func (m model) clampCursor() {
