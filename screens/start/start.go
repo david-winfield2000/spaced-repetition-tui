@@ -1,6 +1,7 @@
 package start
 
 import (
+	"spacedrep/internal/state"
 	"spacedrep/internal/storage"
 	"spacedrep/models"
 	"spacedrep/styles"
@@ -8,8 +9,6 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 )
-
-type RepoReadyMsg struct{}
 
 type model struct {
 	input  textinput.Model
@@ -52,7 +51,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 			return m, func() tea.Msg {
 				_ = storage.SyncRepo(m.config.RepoURL)
-				return "list"
+				return state.StateMsg{
+					Screen: state.ListProblems,
+				}
 			}
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"spacedrep/internal/browser"
+	"spacedrep/internal/state"
 	"spacedrep/internal/storage"
 	"spacedrep/models"
 	"spacedrep/styles"
@@ -46,7 +47,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "esc":
 			return m, func() tea.Msg {
-				return "list"
+				return state.StateMsg{
+					Screen: state.ListProblems,
+				}
 			}
 
 		case "enter":
@@ -61,7 +64,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 
 				return m, func() tea.Msg {
-					return "list"
+					return state.StateMsg{
+						Screen: state.ListProblems,
+					}
 				}
 			}
 		}

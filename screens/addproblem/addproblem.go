@@ -4,13 +4,10 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"spacedrep/internal/state"
 	"spacedrep/models"
 	"spacedrep/styles"
 )
-
-type AddProblemMsg struct {
-	Problem *models.Problem
-}
 
 type model struct {
 	inputs []textinput.Model
@@ -40,6 +37,7 @@ func (m model) Init() tea.Cmd {
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+
 	case tea.KeyMsg:
 		switch msg.String() {
 
@@ -54,14 +52,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			url := m.inputs[2].Value()
 
 			return m, func() tea.Msg {
-				return AddProblemMsg{
-					Problem: models.NewProblem(name, tag, url),
+				return state.StateMsg{
+					Screen: state.ListProblems,
+					Data:   models.NewProblem(name, tag, url),
 				}
 			}
 
 		case "esc":
 			return m, func() tea.Msg {
-				return "list"
+				return state.StateMsg{
+					Screen: state.ListProblems,
+				}
 			}
 		}
 	}

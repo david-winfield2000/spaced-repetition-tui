@@ -3,6 +3,7 @@ package listproblems
 import (
 	"fmt"
 	"sort"
+	"spacedrep/internal/state"
 	"spacedrep/internal/storage"
 	"spacedrep/models"
 	"spacedrep/styles"
@@ -18,18 +19,6 @@ type model struct {
 	cursor   int
 	showAll  bool
 	page     int
-}
-
-type SolveProblemMsg struct {
-	Problem *models.Problem
-}
-
-type EditProblemMsg struct {
-	Problem *models.Problem
-}
-
-type DeleteProblemMsg struct {
-	Problem *models.Problem
 }
 
 func InitialModel(problems []*models.Problem) model {
@@ -172,26 +161,39 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "enter":
 			if len(visible) > 0 {
 				return m, func() tea.Msg {
-					return SolveProblemMsg{Problem: visible[m.cursor]}
-				}
-			}
-
-		case "d":
-			if len(visible) > 0 {
-				return m, func() tea.Msg {
-					return DeleteProblemMsg{Problem: visible[m.cursor]}
+					return state.StateMsg{
+						Screen: state.SolveProblem,
+						Data:   visible[m.cursor],
+					}
 				}
 			}
 
 		case "e":
 			if len(visible) > 0 {
 				return m, func() tea.Msg {
-					return EditProblemMsg{Problem: visible[m.cursor]}
+					return state.StateMsg{
+						Screen: state.EditProblem,
+						Data:   visible[m.cursor],
+					}
+				}
+			}
+
+		case "d":
+			if len(visible) > 0 {
+				return m, func() tea.Msg {
+					return state.StateMsg{
+						Screen: state.DeleteProblem,
+						Data:   visible[m.cursor],
+					}
 				}
 			}
 
 		case "a":
-			return m, func() tea.Msg { return "add" }
+			return m, func() tea.Msg {
+				return state.StateMsg{
+					Screen: state.AddProblem,
+				}
+			}
 		}
 	}
 

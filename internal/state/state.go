@@ -12,6 +12,6 @@ const (
 )
 
 type StateMsg struct {
-	screen Screen
-	data   any
+	Screen Screen
+	Data   any
 }

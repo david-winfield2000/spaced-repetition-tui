@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 
+	"spacedrep/internal/state"
 	"spacedrep/internal/storage"
 	"spacedrep/models"
 	"spacedrep/screens/addproblem"
@@ -47,69 +48,80 @@ func (m model) Init() tea.Cmd {
 	if m.config.RepoURL == "" {
 		return nil
 	}
-
-	return func() tea.Msg {
-		_ = storage.SyncRepo(m.config.RepoURL)
-		return repoSyncedMsg{}
-	}
+	return syncRepoCmd(m.config.RepoURL)
 }
 
-type repoSyncedMsg struct{}
+type repoSyncedMsg struct {
+	err error
+}
+
+func syncRepoCmd(url string) tea.Cmd {
+	return func() tea.Msg {
+		err := storage.SyncRepo(url)
+		return repoSyncedMsg{err: err}
+	}
+}
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 
-	case string:
-		switch msg {
-		case "add":
+	case state.StateMsg:
+		switch msg.Screen {
+
+		case state.AddProblem:
 			m.current = addproblem.InitialModel()
 			return m, m.current.Init()
 
-		case "list":
+		case state.ListProblems:
 			problems, err := storage.LoadProblems()
 			if err != nil {
 				return m, nil
 			}
 
 			m.problems = problems
+			if msg.Data != nil {
+				if p, ok := msg.Data.(*models.Problem); ok {
+					m.problems = append(m.problems, p)
+					check(storage.SaveProblems(m.problems))
+				}
+			}
+
 			m.current = listproblems.InitialModel(m.problems)
+			return m, m.current.Init()
+
+		case state.SolveProblem:
+			p := msg.Data.(*models.Problem)
+			m.current = solveproblem.InitialModel(m.problems, p)
+			return m, m.current.Init()
+
+		case state.EditProblem:
+			p := msg.Data.(*models.Problem)
+			m.current = editproblem.InitialModel(m.problems, p)
+			return m, m.current.Init()
+
+		case state.DeleteProblem:
+			p := msg.Data.(*models.Problem)
+			m.current = deleteproblem.InitialModel(m.problems, p)
+			return m, m.current.Init()
+
+		case state.Start:
+			m.current = start.InitialModel(m.config)
 			return m, m.current.Init()
 		}
 
 	case repoSyncedMsg:
+		if msg.err != nil {
+			return m, nil
+		}
+
 		problems, _ := storage.LoadProblems()
 		m.problems = problems
 		m.current = listproblems.InitialModel(m.problems)
 		return m, m.current.Init()
-
-	case addproblem.AddProblemMsg:
-		m.problems = append(m.problems, msg.Problem)
-		check(storage.SaveProblems(m.problems))
-
-		m.current = listproblems.InitialModel(m.problems)
-		return m, m.current.Init()
-
-	case listproblems.SolveProblemMsg:
-		m.current = solveproblem.InitialModel(m.problems, msg.Problem)
-		return m, m.current.Init()
-
-	case listproblems.EditProblemMsg:
-		m.current = editproblem.InitialModel(m.problems, msg.Problem)
-		return m, m.current.Init()
-
-	case listproblems.DeleteProblemMsg:
-		m.current = deleteproblem.InitialModel(m.problems, msg.Problem)
-		return m, m.current.Init()
-
-	case deleteproblem.DoneMsg:
-		m.problems = msg.Problems
-		m.current = listproblems.InitialModel(m.problems)
-		return m, nil
 	}
 
 	var cmd tea.Cmd
 	m.current, cmd = m.current.Update(msg)
-
 	return m, cmd
 }
 

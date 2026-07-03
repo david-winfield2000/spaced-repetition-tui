@@ -3,6 +3,7 @@ package deleteproblem
 import (
 	tea "github.com/charmbracelet/bubbletea"
 
+	"spacedrep/internal/state"
 	"spacedrep/internal/storage"
 	"spacedrep/models"
 	"spacedrep/styles"
@@ -11,10 +12,6 @@ import (
 type model struct {
 	problems []*models.Problem
 	problem  *models.Problem
-}
-
-type DoneMsg struct {
-	Problems []*models.Problem
 }
 
 func InitialModel(problems []*models.Problem, problem *models.Problem) model {
@@ -45,12 +42,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			_ = storage.SaveProblems(m.problems)
 
 			return m, func() tea.Msg {
-				return DoneMsg{Problems: m.problems}
+				return state.StateMsg{
+					Screen: state.ListProblems,
+				}
 			}
 
 		case "esc":
 			return m, func() tea.Msg {
-				return DoneMsg{Problems: m.problems}
+				return state.StateMsg{
+					Screen: state.ListProblems,
+				}
 			}
 		}
 	}
