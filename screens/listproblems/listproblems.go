@@ -41,13 +41,6 @@ func InitialModel(problems []*models.Problem) model {
 	}
 }
 
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
 func truncate(s string, max int) string {
 	if len(s) <= max {
 		return s
