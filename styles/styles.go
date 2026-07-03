@@ -19,3 +19,6 @@ var HelpStyle = lipgloss.NewStyle().
 var TagStyle = lipgloss.NewStyle().
 	Italic(true).
 	Foreground(lipgloss.Color("#777777")) // gray
+
+var SuccessStyle = lipgloss.NewStyle().
+	Foreground(lipgloss.Color("#00FF7F")) // green

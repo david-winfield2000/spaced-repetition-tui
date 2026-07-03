@@ -6,15 +6,18 @@ import (
 	"spacedrep/internal/storage"
 	"spacedrep/models"
 	"spacedrep/styles"
-	"strconv"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
+
+const pageSize = 30
+const maxNameWidth = 50
 
 type model struct {
 	problems []*models.Problem
 	cursor   int
 	showAll  bool
+	page     int
 }
 
 type SolveProblemMsg struct {
@@ -29,7 +32,21 @@ type DeleteProblemMsg struct {
 	Problem *models.Problem
 }
 
-const maxNameWidth = 50
+func InitialModel(problems []*models.Problem) model {
+	return model{
+		problems: problems,
+		cursor:   0,
+		showAll:  false,
+		page:     0,
+	}
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
 
 func truncate(s string, max int) string {
 	if len(s) <= max {
@@ -41,16 +58,10 @@ func truncate(s string, max int) string {
 	return s[:max-3] + "..."
 }
 
-func InitialModel(problems []*models.Problem) model {
-	return model{
-		problems: problems,
-		cursor:   0,
-		showAll:  false,
-	}
-}
-
+// filtered + sorted full list
 func (m model) visibleProblems() []*models.Problem {
 	var visible []*models.Problem
+
 	if m.showAll {
 		visible = m.problems
 	} else {
@@ -64,15 +75,36 @@ func (m model) visibleProblems() []*models.Problem {
 	return visible
 }
 
-func (m model) clampCursor() {
-	visible := m.visibleProblems()
-	if len(visible) == 0 {
-		m.cursor = 0
+// keep page valid
+func (m *model) clampPage() {
+	total := len(m.visibleProblems())
+
+	if total == 0 {
+		m.page = 0
 		return
 	}
-	if m.cursor >= len(visible) {
-		m.cursor = len(visible) - 1
+
+	maxPage := (total - 1) / pageSize
+
+	if m.page < 0 {
+		m.page = 0
 	}
+	if m.page > maxPage {
+		m.page = maxPage
+	}
+}
+
+// slice for current page
+func (m model) visiblePage() ([]*models.Problem, int) {
+	visible := m.visibleProblems()
+
+	start := m.page * pageSize
+	if start > len(visible) {
+		start = len(visible)
+	}
+
+	end := min(start+pageSize, len(visible))
+	return visible[start:end], start
 }
 
 func (m model) Init() tea.Cmd {
@@ -80,11 +112,13 @@ func (m model) Init() tea.Cmd {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	visible := m.visibleProblems()
 
 	switch msg := msg.(type) {
 
 	case tea.KeyMsg:
+
+		visible := m.visibleProblems()
+
 		switch msg.String() {
 
 		case "q":
@@ -98,64 +132,84 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				},
 			)
 
-		case "up", "k":
+		case "k":
 			if m.cursor > 0 {
 				m.cursor--
 			}
 
-		case "down", "j":
+		case "j":
 			if m.cursor < len(visible)-1 {
 				m.cursor++
 			}
 
+		case "h":
+			if m.page > 0 {
+				m.page--
+				m.cursor = m.page * pageSize
+			}
+
+		case "l":
+			maxPage := 0
+			if len(visible) > 0 {
+				maxPage = (len(visible) - 1) / pageSize
+			}
+
+			if m.page < maxPage {
+				m.page++
+				m.cursor = m.page * pageSize
+			}
+
 		case "g":
-			m.cursor = 0
+			m.cursor = m.page * pageSize
 
 		case "G":
-			if len(visible) > 0 {
-				m.cursor = len(visible) - 1
+			visible := m.visibleProblems()
+			start := m.page * pageSize
+			end := min(start+pageSize, len(visible))
+
+			if end > start {
+				m.cursor = end - 1
 			}
+
+		case "t":
+			m.showAll = !m.showAll
+			m.page = 0
+			m.cursor = 0
 
 		case "enter":
 			if len(visible) > 0 {
 				return m, func() tea.Msg {
-					return SolveProblemMsg{
-						Problem: visible[m.cursor],
-					}
+					return SolveProblemMsg{Problem: visible[m.cursor]}
 				}
 			}
 
 		case "d":
 			if len(visible) > 0 {
 				return m, func() tea.Msg {
-					return DeleteProblemMsg{
-						Problem: visible[m.cursor],
-					}
+					return DeleteProblemMsg{Problem: visible[m.cursor]}
+				}
+			}
+
+		case "e":
+			if len(visible) > 0 {
+				return m, func() tea.Msg {
+					return EditProblemMsg{Problem: visible[m.cursor]}
 				}
 			}
 
 		case "a":
 			return m, func() tea.Msg { return "add" }
-
-		case "e":
-			if len(visible) > 0 {
-				return m, func() tea.Msg {
-					return EditProblemMsg{
-						Problem: visible[m.cursor],
-					}
-				}
-			}
-
-		case "t":
-			m.showAll = !m.showAll
-			m.cursor = 0
 		}
 	}
 
+	visible := m.visibleProblems()
+
 	if len(visible) == 0 {
 		m.cursor = 0
+		m.page = 0
 	} else if m.cursor >= len(visible) {
 		m.cursor = len(visible) - 1
+		m.page = m.cursor / pageSize
 	}
 
 	return m, nil
@@ -163,23 +217,38 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m model) View() string {
 	visible := m.visibleProblems()
+	page, offset := m.visiblePage()
 
 	filter := "Due"
 	if m.showAll {
 		filter = "All"
 	}
 
-	count := len(visible)
+	total := len(visible)
+
+	pageNum := 0
+	pageCount := 0
+
+	if total > 0 {
+		pageNum = m.page + 1
+		pageCount = (total + pageSize - 1) / pageSize
+	}
+
+	header := fmt.Sprintf("%s Problems (%d)", filter, total)
+
+	if pageCount > 1 {
+		header += fmt.Sprintf(" Page %d/%d", pageNum, pageCount)
+	}
 
 	s := styles.HeaderStyle.Render("Spaced Repetition") + "\n\n" +
-		filter + " Problems (" + strconv.Itoa(count) + "):\n\n"
+		header + "\n\n"
 
-	if count == 0 {
-		s += "No problems\n"
+	if total == 0 {
+		s += styles.SuccessStyle.Render("All caught up!\n")
 	} else {
-		for i, p := range visible {
+		for i, p := range page {
 			cursor := " "
-			if i == m.cursor {
+			if offset+i == m.cursor {
 				cursor = ">"
 			}
 
@@ -193,7 +262,9 @@ func (m model) View() string {
 		}
 	}
 
-	s += styles.HelpStyle.Render("\nj/k move | g jump to top | G jump to bottom | enter solve | a add | e edit | d delete | t toggle filter | q quit")
+	s += styles.HelpStyle.Render(
+		"\nj/k move | h/l page | g top | G bottom | enter solve | a add | e edit | d delete | t toggle | q quit",
+	)
 
 	return styles.Style.Render(s)
 }
