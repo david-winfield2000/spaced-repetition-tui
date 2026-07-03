@@ -29,6 +29,18 @@ type DeleteProblemMsg struct {
 	Problem *models.Problem
 }
 
+const maxNameWidth = 50
+
+func truncate(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	if max <= 3 {
+		return s[:max]
+	}
+	return s[:max-3] + "..."
+}
+
 func InitialModel(problems []*models.Problem) model {
 	return model{
 		problems: problems,
@@ -170,9 +182,12 @@ func (m model) View() string {
 			if i == m.cursor {
 				cursor = ">"
 			}
+
+			name := truncate(p.Name, maxNameWidth)
+
 			s += fmt.Sprintf("%s %-50s %s\n",
 				cursor,
-				p.Name,
+				name,
 				styles.TagStyle.Render("("+p.Tag+")"),
 			)
 		}
