@@ -11,7 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const pageSize = 30
+const pageSize = 20
 const maxNameWidth = 50
 
 type model struct {
