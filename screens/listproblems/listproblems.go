@@ -2,6 +2,7 @@ package listproblems
 
 import (
 	"fmt"
+	"math/rand"
 	"sort"
 	"spacedrep/internal/state"
 	"spacedrep/internal/storage"
@@ -158,6 +159,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.page = 0
 			m.cursor = 0
 
+		case "r":
+			if len(visible) > 0 {
+				m.cursor = rand.Intn(len(visible))
+				m.page = m.cursor / pageSize
+			}
+
 		case "enter":
 			if len(visible) > 0 {
 				return m, func() tea.Msg {
@@ -258,7 +265,7 @@ func (m model) View() string {
 	}
 
 	s += styles.HelpStyle.Render(
-		"\nj/k move | h/l page | g top | G bottom | enter solve | a add | e edit | d delete | t toggle | q quit",
+		"\nj/k move | h/l page | g top | G bottom | enter solve | a add | e edit | d delete | t toggle | r random | q quit",
 	)
 
 	return styles.Style.Render(s)
